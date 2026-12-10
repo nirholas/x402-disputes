@@ -1,7 +1,7 @@
 {
   "name": "x402-disputes",
   "version": "0.1.0",
-  "description": "Arbitration for failed real-world tasks — signed case records with evidence hashes, status snapshots, and signed rulings",
+  "description": "Express service that files disputes against settled payments as signed case records with SHA-256 evidence hashes, status snapshots and signed rulings, paid in USDC over x402 on Base or Solana",
   "license": "Apache-2.0",
   "author": "nirholas <nichxbt@gmail.com>",
   "type": "module",
@@ -11,8 +11,12 @@
     "url": "https://github.com/nirholas/x402-disputes"
   },
   "homepage": "https://nirholas.github.io/x402-disputes/",
+  "bugs": {
+    "url": "https://github.com/nirholas/x402-disputes/issues"
+  },
   "keywords": [
     "x402",
+    "http-402",
     "micropayments",
     "usdc",
     "solana",
@@ -21,9 +25,10 @@
     "agentic-commerce",
     "disputes",
     "arbitration",
-    "refunds",
-    "evidence",
-    "escrow"
+    "evidence-hashing",
+    "signed-records",
+    "express",
+    "typescript"
   ],
   "scripts": {
     "dev": "tsx src/server.ts",

@@ -3,20 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>x402-disputes — arbitration for failed real-world tasks</title>
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/favicon.svg">
-<meta name="description" content="Arbitration for failed real-world tasks — signed case records with evidence hashes, status snapshots, and signed rulings">
+<title>x402-disputes: signed dispute cases and rulings for settled payments, paid over x402</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="favicon.svg">
+<link rel="canonical" href="https://nirholas.github.io/x402-disputes/">
+<meta name="description" content="x402-disputes is a TypeScript Express service that files disputes against settled payments as signed case records with SHA-256 evidence hashes, serves signed status snapshots and signed rulings with refund instructions. Filing ($0.01) and polling ($0.001) are paid in USDC over x402 on Base or Solana. Reference implementation, not a hosted product.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="x402-disputes">
-<meta property="og:title" content="x402-disputes — Arbitration for failed real-world tasks">
-<meta property="og:description" content="Arbitration for failed real-world tasks — signed case records with evidence hashes, status snapshots, and signed rulings">
+<meta property="og:title" content="x402-disputes: signed dispute cases and rulings for settled payments, paid over x402">
+<meta property="og:description" content="x402-disputes is a TypeScript Express service that files disputes against settled payments as signed case records with SHA-256 evidence hashes, serves signed status snapshots and signed rulings with refund instructions. Filing ($0.01) and polling ($0.001) are paid in USDC over x402 on Base or Solana. Reference implementation, not a hosted product.">
 <meta property="og:url" content="https://nirholas.github.io/x402-disputes/">
 <meta property="og:image" content="https://nirholas.github.io/x402-disputes/og.svg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="x402-disputes — Arbitration for failed real-world tasks">
-<meta name="twitter:description" content="Arbitration for failed real-world tasks — signed case records with evidence hashes, status snapshots, and signed rulings">
+<meta name="twitter:title" content="x402-disputes: signed dispute cases and rulings for settled payments, paid over x402">
+<meta name="twitter:description" content="x402-disputes is a TypeScript Express service that files disputes against settled payments as signed case records with SHA-256 evidence hashes, serves signed status snapshots and signed rulings with refund instructions. Filing ($0.01) and polling ($0.001) are paid in USDC over x402 on Base or Solana. Reference implementation, not a hosted product.">
 <meta name="twitter:image" content="https://nirholas.github.io/x402-disputes/og.svg">
+<link rel="alternate" type="text/plain" href="llms.txt" title="For language models">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareSourceCode","name":"x402-disputes","description":"x402-disputes is a TypeScript Express service that files disputes against settled payments as signed case records with SHA-256 evidence hashes, serves signed status snapshots and signed rulings with refund instructions. Filing ($0.01) and polling ($0.001) are paid in USDC over x402 on Base or Solana. Reference implementation, not a hosted product.","url":"https://nirholas.github.io/x402-disputes/","codeRepository":"https://github.com/nirholas/x402-disputes","programmingLanguage":"TypeScript","runtimePlatform":"Node.js","license":"https://www.apache.org/licenses/LICENSE-2.0","author":{"@type":"Person","name":"nirholas","url":"https://github.com/nirholas"},"keywords":"x402, HTTP 402, disputes, arbitration, evidence hashing, signed receipts, USDC, Base, Solana, AI agents"}</script>
 <style>
 :root{--accent:#0052ff;--bg:#ffffff;--fg:#111418;--muted:#5b6470;--card:#f5f7fa;--border:#e3e7ee;--code-bg:#0f1420;--code-fg:#dce3f0}
 @media (prefers-color-scheme:dark){:root{--bg:#0c0f14;--fg:#e8ecf2;--muted:#98a2b3;--card:#151a22;--border:#232b37;--code-bg:#10151f;--code-fg:#d7dfec}}
@@ -61,7 +64,7 @@ ul{padding-left:22px;margin-bottom:10px}
 <header>
 <span class="pill">x402</span><span class="pill">USDC on Base + Solana</span>
 <h1>x402<span>-</span>disputes</h1>
-<p class="tag">Open a dispute against a payment that actually settled. Evidence is hashed, never stored — you get a signed case record with every hash and a combined root, a signed status snapshot per poll, and a signed ruling with a refund instruction naming the payee wallet on its rail.</p>
+<p class="tag">Open a dispute against a payment you name by transaction id (the service does not look it up on-chain). Evidence is hashed, never stored. You get a signed case record with every hash and a combined root, a signed status snapshot per poll, and a signed ruling with a refund instruction naming the payee wallet on its rail.</p>
 <div class="actions">
 <a class="btn primary" href="https://github.com/nirholas/x402-disputes">GitHub</a>
 <a class="btn" href="tutorial.md">Tutorial</a>
@@ -75,7 +78,7 @@ npm install &amp;&amp; npm run dev</pre>
 </header>
 
 <h2>Pay on either rail</h2>
-<p>Every paid route answers with a <strong>dual-rail 402</strong>. The <code>accepts</code> array carries one EVM entry and one Solana entry; your client (or the checkout modal) picks whichever wallet it has. Each rail settles through its own facilitator — no single one handles both.</p>
+<p>Every paid route answers with a <strong>dual-rail 402</strong>. The <code>accepts</code> array carries one EVM entry and one Solana entry; your client (or the checkout modal) picks whichever wallet it has. Each rail settles through its own facilitator; no single one handles both.</p>
 <div class="rails">
   <div class="rail"><b>EVM · BASE</b>USDC on <code>base-sepolia</code> / <code>base</code><br><code>0x40252CFDF8B20Ed757D61ff157719F33Ec332402</code><br><small>settled via <code>x402.org/facilitator</code></small></div>
   <div class="rail"><b>SOLANA</b>USDC on <code>solana-devnet</code> / <code>solana</code><br><code>WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW</code><br><small>settled via <code>facilitator.payai.network</code></small></div>

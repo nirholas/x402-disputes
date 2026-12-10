@@ -11,7 +11,7 @@ cd x402-disputes
 npm install
 ```
 
-Node 18 or newer.
+Node 22.20 or newer (or 24.5+), per `engines` in package.json.
 
 ## 2. Configure
 
@@ -129,15 +129,16 @@ NETWORK=base \
 SOLANA_NETWORK=mainnet-beta \
 PAY_TO_ADDRESS=0xYourRealAddress \
 SOLANA_PAY_TO_ADDRESS=YourRealSolanaPubkey \
-FACILITATOR_URL=https://your-mainnet-evm-facilitator \
+FACILITATOR_URL=https://facilitator.payai.network \
 SOLANA_FACILITATOR_URL=https://facilitator.payai.network \
 SIGNING_SECRET=$(openssl rand -hex 32) \
 npm run build && npm start
 ```
 
-Mainnet USDC is real money: use mainnet-capable facilitators on **both** rails
-(Coinbase CDP's for Base, for example; PayAI already lists `solana` mainnet),
-set a real `SIGNING_SECRET`, and put the service behind TLS so the `resource`
+Mainnet USDC is real money: both facilitators must list your network in their
+`/supported` endpoint. The default `https://x402.org/facilitator` lists only test
+networks, so it cannot settle `base`; PayAI's lists `base` and `solana` (checked
+2026-12-10, confirm with `curl <url>/supported`). Set a real `SIGNING_SECRET`, and put the service behind TLS so the `resource`
 URL in the 402 challenge matches what clients actually call.
 
 ## 8. Evidence you can prove without handing it over
