@@ -186,7 +186,7 @@ Response `200`:
 }
 ```
 
-Every read returns a **new** signed snapshot with its own `snapshotAt` — this is the pay-per-poll shape, not a subscription. Unknown case ids are a **free** `404`.
+Every read returns a **new** signed snapshot with its own `snapshotAt` — this is the pay-per-poll shape, not a subscription. An unpaid request is always answered with the 402 challenge, even for an unknown id, so the route stays quotable. A request that already carries `X-PAYMENT` for an unknown case id gets a `404` before anything is settled.
 
 ### POST /rule/:id — free
 Rule on a case. Free, but requires the arbiter key in the X-Arbiter-Key header. Returns the signed ruling and its refund instruction.
@@ -393,11 +393,11 @@ holding both rails:
 | Status | Code | Meaning |
 |---|---|---|
 | 402 | — | Payment required — dual-rail x402 challenge with `accepts[]` |
-| 400 | `INVALID_WALLET` | `claimant` is neither an EVM address nor a Solana pubkey |
+| 400 | `INVALID_WALLET` | `claimant` is neither an EVM address nor a Solana pubkey. The three 400s on `POST /cases` are returned before settlement when the request carries `X-PAYMENT`, so a malformed case is never charged |
 | 400 | `INVALID_MERCHANT_ID` | `respondent.merchantId` is not 2-64 chars of `[a-z0-9._:-]` |
 | 400 | `MISSING_PAYMENT_TX` | `disputedPayment.transaction` is required |
 | 401 | `ARBITER_AUTH_REQUIRED` | `X-Arbiter-Key` missing or wrong on `POST /rule/:id` |
-| 404 | `CASE_NOT_FOUND` | Unknown caseId — the 402 challenge is returned before the case is resolved, so payment has settled; poll ids from the free `GET /cases` |
+| 404 | `CASE_NOT_FOUND` | Unknown caseId. Returned before settlement when the request carries `X-PAYMENT` (no charge); an unpaid request gets the 402 first. Poll ids from the free `GET /cases` |
 | 404 | `RULING_NOT_FOUND` | No ruling for that case yet |
 | 409 | `ALREADY_RULED` | Case has already been ruled on |
 | 400 | `BAD_REQUEST` | Malformed body |

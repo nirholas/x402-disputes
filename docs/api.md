@@ -163,7 +163,7 @@ PRIVATE_KEY=0x... npm run client
 
 | Status | Code | Meaning |
 |---|---|---|
-| 400 | `INVALID_WALLET` | claimant is not an EVM address or Solana pubkey |
+| 400 | `INVALID_WALLET` | claimant is not an EVM address or Solana pubkey. The 400s on `POST /cases` are returned before settlement when the request carries `X-PAYMENT`, so a malformed case is never charged |
 | 400 | `INVALID_MERCHANT_ID` | Malformed respondent.merchantId |
 | 400 | `MISSING_PAYMENT_TX` | disputedPayment.transaction is required |
 
@@ -320,7 +320,7 @@ PRIVATE_KEY=0x... npm run client
 
 | Status | Code | Meaning |
 |---|---|---|
-| 404 | `CASE_NOT_FOUND` | Unknown caseId. The 402 challenge is returned before the case is resolved — so the route is always quotable, and payment settles first. Take ids from the free `GET /cases` index |
+| 404 | `CASE_NOT_FOUND` | Unknown caseId. An unpaid request still gets the 402 challenge, so the route is always quotable; a request that already carries `X-PAYMENT` gets this 404 before anything settles, so it is not charged. Take ids from the free `GET /cases` index |
 
 ---
 

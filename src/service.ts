@@ -20,7 +20,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { resignInPlace, signArtifact, type Signed } from "./sign.js";
 import { loadStore, saveStore } from "./store.js";
-import { parseWallet, requireWallet, walletRef, type Rail } from "./wallet.js";
+import { parseWallet, requireWallet, walletRef, WalletError, type Rail } from "./wallet.js";
 
 export const FILING_FEE = "$0.01";
 export const SNAPSHOT_PRICE = "$0.001";
@@ -118,6 +118,13 @@ function persist(): void {
   saveStore("rulings", rulings);
 }
 
+/** Dollar string with at least cents and at most six decimals, so a $0.001 payment is not refunded as $0.00. */
+function formatUsd(value: number): string {
+  const fixed = value.toFixed(6).replace(/0+$/, "");
+  const [whole, frac = ""] = fixed.split(".");
+  return `$${whole}.${frac.padEnd(2, "0")}`;
+}
+
 export class DisputeError extends Error {
   constructor(
     public statusCode: number,
@@ -180,11 +187,20 @@ function normalizeMerchantId(raw: unknown): string {
   return value;
 }
 
+interface ValidatedCaseInput {
+  claimant: ReturnType<typeof requireWallet>;
+  merchantId: string;
+  respondentWallet: ReturnType<typeof parseWallet>;
+  transaction: string;
+  network: string;
+  paymentInput: Record<string, unknown>;
+}
+
 /**
- * Open a dispute. Paid ($0.01 filing fee) — the signed case record, including
- * every evidence hash and the evidence root, is returned in this response.
+ * Check everything openCase rejects on, without filing anything. The paywall
+ * calls this before it settles the filing fee, so a malformed case is a free 400.
  */
-export function openCase(body: Record<string, unknown>): Signed<CaseRecord> {
+export function validateCaseInput(body: Record<string, unknown>): ValidatedCaseInput {
   const claimant = requireWallet(body.claimant, "claimant");
   const respondentInput = (body.respondent ?? {}) as Record<string, unknown>;
   const merchantId = normalizeMerchantId(respondentInput.merchantId ?? body.merchantId);
@@ -199,10 +215,19 @@ export function openCase(body: Record<string, unknown>): Signed<CaseRecord> {
     throw new DisputeError(
       400,
       "MISSING_PAYMENT_TX",
-      "disputedPayment.transaction is required — a dispute must name the settled payment it is about",
+      "disputedPayment.transaction is required: a dispute must name the settled payment it is about",
     );
   }
   const network = typeof paymentInput.network === "string" ? paymentInput.network.slice(0, 40) : "base-sepolia";
+  return { claimant, merchantId, respondentWallet, transaction, network, paymentInput };
+}
+
+/**
+ * Open a dispute. Paid ($0.01 filing fee). The signed case record, including
+ * every evidence hash and the evidence root, is returned in this response.
+ */
+export function openCase(body: Record<string, unknown>): Signed<CaseRecord> {
+  const { claimant, merchantId, respondentWallet, transaction, network, paymentInput } = validateCaseInput(body);
 
   const claimType = CLAIM_TYPES.includes(body.claimType as ClaimType)
     ? (body.claimType as ClaimType)
@@ -239,6 +264,30 @@ export function openCase(body: Record<string, unknown>): Signed<CaseRecord> {
   cases[record.caseId] = signed;
   persist();
   return signed;
+}
+
+export interface RequestProblem {
+  status: number;
+  error: string;
+  message: string;
+}
+
+/** The free 400 a paid POST /cases would otherwise earn after settlement, or null if the body is fileable. */
+export function problemWithNewCase(body: unknown): RequestProblem | null {
+  try {
+    validateCaseInput((body && typeof body === "object" ? body : {}) as Record<string, unknown>);
+    return null;
+  } catch (err) {
+    if (err instanceof DisputeError || err instanceof WalletError) {
+      return { status: err.statusCode, error: err.code, message: err.message };
+    }
+    throw err;
+  }
+}
+
+/** The free 404 a paid GET /cases/:id for an unknown case would otherwise earn after settlement. */
+export function problemWithSnapshot(id: string): RequestProblem | null {
+  return caseExists(id) ? null : { status: 404, error: "CASE_NOT_FOUND", message: `No case ${id}` };
 }
 
 export function caseExists(id: unknown): boolean {
@@ -352,7 +401,7 @@ export function ruleOnCase(
     rationale: typeof body.rationale === "string" ? body.rationale.slice(0, 2000) : "",
     refundInstruction: {
       payTo: refundsMoney ? record.claimant : null,
-      amount: `$${awarded.toFixed(2)}`,
+      amount: formatUsd(awarded),
       asset: "USDC",
       network: record.disputedPayment.network,
       reference: `refund for case ${record.caseId} / payment ${record.disputedPayment.transaction}`,

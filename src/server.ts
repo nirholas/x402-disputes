@@ -14,6 +14,8 @@ import {
   getRulingFor,
   hashEvidence,
   openCase,
+  problemWithNewCase,
+  problemWithSnapshot,
   ruleOnCase,
   SNAPSHOT_PRICE,
   statusSnapshot,
@@ -33,16 +35,18 @@ app.use(express.json({ limit: "512kb" })); // evidence bodies can be chunky
 //                    returns a fresh signed snapshot, not a promise of a push)
 //
 // The challenge comes first, always. An unpaid request is answered with 402 and
-// the full `accepts` array before the case id is resolved, so a discovery probe
-// (or any agent) can read this route's payment terms without holding a live
-// case id. An unknown case is the handler's business, after payment — the free
-// `GET /cases` index lists every id worth polling.
+// the full `accepts` array before the body or the case id is checked, so a
+// discovery probe (or any agent) can read this route's payment terms without a
+// valid case or a live id. Once a request carries X-PAYMENT, the precheck runs
+// before anything is settled: a malformed case is a free 400 and an unknown
+// case id is a free 404. The free `GET /cases` index lists every id worth polling.
 app.use(
   paywall({
     "POST /cases": {
       price: FILING_FEE,
       description: "Open a dispute case with hashed evidence",
       outputSchema: ROUTE_SCHEMAS["POST /cases"],
+      precheck: (req) => problemWithNewCase(req.body),
     },
     "GET /cases/:id": (req) => {
       const id = req.path.split("/")[2] || "";
@@ -50,6 +54,7 @@ app.use(
         price: SNAPSHOT_PRICE,
         description: `Status snapshot for dispute case ${id}`,
         outputSchema: ROUTE_SCHEMAS["GET /cases/:id"],
+        precheck: () => problemWithSnapshot(id),
       };
     },
   }),

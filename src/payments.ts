@@ -126,12 +126,26 @@ export interface PriceSpec {
   description: string;
   mimeType?: string;
   outputSchema?: Record<string, unknown>;
+  /**
+   * Runs only when the request already carries an X-PAYMENT header, before the
+   * payment is verified or settled. Returning a problem answers the request
+   * with that status and no charge. An unpaid probe never reaches it, so the
+   * 402 challenge stays readable without a valid body or a live id.
+   */
+  precheck?: (req: Request) => RoutePrecheckProblem | null;
+}
+
+export interface RoutePrecheckProblem {
+  status: number;
+  error: string;
+  message: string;
 }
 
 /**
  * A route entry is either a fixed price or a resolver. A resolver returning
- * `null` means "don't charge for this request" — used so unknown ids get a free
- * 404 instead of a paid one.
+ * `null` means "don't charge for this request". A spec's `precheck` is how a
+ * paid request for something that cannot be served (a malformed case, an
+ * unknown id) is answered for free instead of settling first.
  */
 export type RouteEntry = PriceSpec | ((req: Request) => PriceSpec | null);
 
@@ -243,6 +257,12 @@ export function paywall(routes: RoutePrices): RequestHandler {
 
     const header = req.header("X-PAYMENT");
     if (!header) return challenge(res, accepts, "X-PAYMENT header is required");
+
+    // 0. Refuse a request that cannot succeed before taking money for it.
+    const problem = spec.precheck?.(req);
+    if (problem) {
+      return res.status(problem.status).json({ error: problem.error, message: problem.message });
+    }
 
     // 1. Decode the envelope.
     let payload;
