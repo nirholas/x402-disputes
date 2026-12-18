@@ -3,7 +3,7 @@ import express from "express";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { paywall, payToBanner, withSettlement } from "./payments.js";
+import { onPaymentNotSettled, paywall, payToBanner, withSettlement } from "./payments.js";
 import { ROUTE_SCHEMAS } from "./schemas.js";
 import {
   ARBITER_KEY,
@@ -16,12 +16,14 @@ import {
   openCase,
   problemWithNewCase,
   problemWithSnapshot,
+  removeCase,
   ruleOnCase,
   SNAPSHOT_PRICE,
   statusSnapshot,
 } from "./service.js";
 import { verify } from "./sign.js";
 import { WalletError } from "./wallet.js";
+import { liveManifest } from "./x402.js";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT || 4025);
@@ -37,27 +39,38 @@ app.use(express.json({ limit: "512kb" })); // evidence bodies can be chunky
 // The challenge comes first, always. An unpaid request is answered with 402 and
 // the full `accepts` array before the body or the case id is checked, so a
 // discovery probe (or any agent) can read this route's payment terms without a
-// valid case or a live id. Once a request carries X-PAYMENT, the precheck runs
-// before anything is settled: a malformed case is a free 400 and an unknown
-// case id is a free 404. The free `GET /cases` index lists every id worth polling.
+// valid case or a live id. Once a request carries PAYMENT-SIGNATURE, the
+// precheck runs before the payment is even verified: a malformed case is a free
+// 400 and an unknown case id is a free 404. The free `GET /cases` index lists
+// every id worth polling.
+//
+// Both routes then use the x402 v2 default order: verify, run the handler, and
+// settle only if it answered below 400. Neither handler needs the settlement
+// transaction to act (the `settlement` copy in the body is a convenience; the
+// hash is in the PAYMENT-RESPONSE header). `POST /cases` writes the case before
+// the filing fee settles, so it registers an undo step: if settlement then
+// fails, the case is removed and an unpaid case never stays open.
 app.use(
-  paywall({
-    "POST /cases": {
-      price: FILING_FEE,
-      description: "Open a dispute case with hashed evidence",
-      outputSchema: ROUTE_SCHEMAS["POST /cases"],
-      precheck: (req) => problemWithNewCase(req.body),
+  paywall(
+    {
+      "POST /cases": {
+        price: FILING_FEE,
+        description: "Open a dispute case with hashed evidence",
+        outputSchema: ROUTE_SCHEMAS["POST /cases"],
+        precheck: (req) => problemWithNewCase(req.body),
+      },
+      "GET /cases/:id": (req) => {
+        const id = req.path.split("/")[2] || "";
+        return {
+          price: SNAPSHOT_PRICE,
+          description: `Status snapshot for dispute case ${id}`,
+          outputSchema: ROUTE_SCHEMAS["GET /cases/:id"],
+          precheck: () => problemWithSnapshot(id),
+        };
+      },
     },
-    "GET /cases/:id": (req) => {
-      const id = req.path.split("/")[2] || "";
-      return {
-        price: SNAPSHOT_PRICE,
-        description: `Status snapshot for dispute case ${id}`,
-        outputSchema: ROUTE_SCHEMAS["GET /cases/:id"],
-        precheck: () => problemWithSnapshot(id),
-      };
-    },
-  }),
+    { service: "x402-disputes" },
+  ),
 );
 
 // ---- Free routes ------------------------------------------------------------
@@ -115,6 +128,7 @@ app.post("/rule/:id", (req, res) => {
 app.post("/cases", (req, res) => {
   try {
     const record = openCase(req.body ?? {});
+    onPaymentNotSettled(req, () => removeCase(record.caseId));
     res.status(201).json(withSettlement(record, req));
   } catch (err) {
     return fail(res, err);
@@ -138,8 +152,20 @@ function fail(res: express.Response, err: unknown): void {
 }
 
 // ---- Static (includes /.well-known/x402) ------------------------------------
-app.get("/.well-known/x402", (_req, res) => {
-  res.type("application/json").send(readFileSync(path.join(ROOT, "public/.well-known/x402"), "utf8"));
+// Discovery manifest with the live rails (networks, payTo, facilitator).
+const manifest = JSON.parse(readFileSync(path.join(ROOT, "public/.well-known/x402"), "utf8")) as Record<
+  string,
+  unknown
+>;
+app.get("/.well-known/x402", async (_req, res) => {
+  const live = await liveManifest(manifest);
+  // Free routes ("$0") take no payment: they list no accepts and no network.
+  live.resources = (live.resources as Record<string, unknown>[]).map((r) => {
+    if (r.price !== "$0") return r;
+    const { accepts: _a, network: _n, networks: _ns, ...rest } = r;
+    return { ...rest, accepts: [] };
+  });
+  res.type("application/json").send(JSON.stringify(live, null, 2));
 });
 app.get("/skill.md", (_req, res) => {
   res.type("text/markdown").send(readFileSync(path.join(ROOT, "skill.md"), "utf8"));

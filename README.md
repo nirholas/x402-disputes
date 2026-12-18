@@ -25,7 +25,7 @@ Without a payment header the paid routes answer `402` with the price on both rai
 ```bash
 curl -i -X POST http://localhost:4025/cases \
   -H 'content-type: application/json' \
-  -d '{"claimant":"0x40252CFDF8B20Ed757D61ff157719F33Ec332402","respondent":{"merchantId":"example.com"},"disputedPayment":{"transaction":"0xabc...","network":"base-sepolia","amount":"$0.25"},"claimType":"not_delivered","statement":"No file arrived.","evidence":[{"label":"request log","content":"GET /job/42 -> 500"}]}'
+  -d '{"claimant":"0x40252CFDF8B20Ed757D61ff157719F33Ec332402","respondent":{"merchantId":"example.com"},"disputedPayment":{"transaction":"0xabc...","network":"eip155:84532","amount":"$0.25"},"claimType":"not_delivered","statement":"No file arrived.","evidence":[{"label":"request log","content":"GET /job/42 -> 500"}]}'
 ```
 
 To run the whole paid flow (file a case, poll it, rule on it, verify the ruling) with a Base Sepolia key that holds test USDC and a little test ETH:
@@ -51,25 +51,23 @@ PRIVATE_KEY=0xYourFundedBaseSepoliaKey npm run client
 
 Claim types: `not_delivered`, `partial`, `wrong_item`, `late`, `overcharged`. Remedies: `full_refund`, `partial_refund`, `redo`, `none`. Findings: `upheld`, `partially_upheld`, `dismissed` (the default if `finding` is missing or unknown). `partial_refund` awards `refundAmount` capped at the disputed amount, or half of it if omitted. Wallets (claimant, respondent, refund payee) may be an EVM address or a Solana public key.
 
-Malformed requests that already carry an `X-PAYMENT` header are refused before settlement, so they are not charged: an invalid claimant wallet, a bad `respondent.merchantId` or a missing `disputedPayment.transaction` on `POST /cases` gives a `400`, and an unknown id on `GET /cases/:id` gives a `404`. A request with no payment header always gets the `402` challenge first, so every route stays quotable.
+Malformed requests that already carry a `PAYMENT-SIGNATURE` header are refused before the payment is verified, so they are not charged: an invalid claimant wallet, a bad `respondent.merchantId` or a missing `disputedPayment.transaction` on `POST /cases` gives a `400`, and an unknown id on `GET /cases/:id` gives a `404`. A request with no payment header always gets the `402` challenge first, so every route stays quotable.
 
 ## Payment: what the defaults really do
 
-Every paid route answers with a 402 (`x402Version: 1`, scheme `exact`) whose `accepts` array lists USDC on Base and USDC on Solana. Each rail settles through its own facilitator.
+Every paid route answers with a 402 in x402 v2 form: the `PaymentRequired` object (`x402Version: 2`, scheme `exact`) in the base64 `PAYMENT-REQUIRED` header and as the body, whose `accepts` array lists USDC on Base and USDC on Solana with CAIP-2 networks. Pay by retrying with `PAYMENT-SIGNATURE`; the receipt comes back in `PAYMENT-RESPONSE`. The payment is verified before the route runs and settled only if it answers below 400. One facilitator settles both rails.
 
 | Setting | Default | Notes |
 |---|---|---|
-| `NETWORK` | `base-sepolia` | `base` for mainnet |
-| `SOLANA_NETWORK` | `solana-devnet` | `mainnet-beta` (or `solana`) for mainnet |
-| `FACILITATOR_URL` (Base) | `https://x402.org/facilitator` | Lists only test networks, so it cannot settle `base` |
-| `SOLANA_FACILITATOR_URL` | `https://facilitator.payai.network` | Lists `solana` and `solana-devnet` |
+| `NETWORK` | `base-sepolia` (`eip155:84532`) | `base` (`eip155:8453`) for mainnet; a CAIP-2 id also works |
+| `SOLANA_NETWORK` | follows `NETWORK` | Devnet (`solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`) with Base Sepolia, mainnet (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) with Base; set `devnet` or `mainnet-beta` to override |
+| `FACILITATOR_URL` | `https://x402.org/facilitator` on testnets, `https://facilitator.payai.network` on mainnet | Settles both rails; rails it does not list in `/supported` are left out of the 402, and the Solana fee payer comes from that list |
 | `PAY_TO_ADDRESS`, `SOLANA_PAY_TO_ADDRESS` | public suite addresses | Payments go to someone else's wallet until you set yours |
-| `SOLANA_FEE_PAYER` | read from the Solana facilitator's `/supported` | A devnet sponsor is used only if that call fails |
 | `SIGNING_SECRET` | `dev-secret-change-me` | Public. `.env.example` sets `change-me-in-production`, also public |
 | `ARBITER_KEY` | `dev-arbiter-key` | Public |
 | `RESPONSE_WINDOW_HOURS`, `PORT`, `DATA_DIR` | `72`, `4025`, `data` | |
 
-Mainnet needs `NETWORK=base`, `SOLANA_NETWORK=mainnet-beta`, your own pay-to addresses, `SIGNING_SECRET` and `ARBITER_KEY`, and `FACILITATOR_URL=https://facilitator.payai.network`, because the x402.org default does not list `base`. Facilitator support was checked against their `/supported` endpoints on 2026-12-10; check again with `curl <facilitator>/supported` before relying on it. If the Solana facilitator is unreachable at boot on mainnet, pin `SOLANA_FEE_PAYER` to its sponsor account rather than rely on the devnet fallback.
+Mainnet needs `NETWORK=base` (the Solana rail and the facilitator follow it: PayAI settles Base and Solana mainnet, the x402.org default lists only test networks), your own pay-to addresses, `SIGNING_SECRET` and `ARBITER_KEY`. Check what a facilitator settles with `curl <facilitator>/supported` before relying on it.
 
 ## FAQ
 
@@ -91,11 +89,11 @@ Nowhere. Content is hashed in memory and dropped. The case keeps each item's lab
 
 ### How much does it cost, and on which networks?
 
-$0.01 to file, $0.001 per status snapshot, paid in USDC on Base or Solana. Out of the box both rails are on test networks (`base-sepolia`, `solana-devnet`). See the table above for the mainnet configuration.
+$0.01 to file, $0.001 per status snapshot, paid in USDC on Base or Solana. Out of the box both rails are on test networks (Base Sepolia `eip155:84532`, Solana Devnet `solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1`). See the table above for the mainnet configuration.
 
 ### What happens if I pay for an unknown case id or a malformed case?
 
-If your request already carries `X-PAYMENT`, the service answers `404 CASE_NOT_FOUND` or `400` (`INVALID_WALLET`, `INVALID_MERCHANT_ID`, `MISSING_PAYMENT_TX`) before it verifies or settles, so you are not charged. Bodies that pass those checks are not checked further, and a payment that settles is not refunded by the service.
+If your request already carries `PAYMENT-SIGNATURE`, the service answers `404 CASE_NOT_FOUND` or `400` (`INVALID_WALLET`, `INVALID_MERCHANT_ID`, `MISSING_PAYMENT_TX`) before it verifies or settles, so you are not charged. Past those checks the payment is settled only if the route answers below 400; if the filing fee fails to settle, the case it opened is removed again. A payment that settles is not refunded by the service.
 
 ### How do I check that a case or ruling is genuine?
 

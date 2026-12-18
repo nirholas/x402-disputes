@@ -266,13 +266,23 @@ export function openCase(body: Record<string, unknown>): Signed<CaseRecord> {
   return signed;
 }
 
+/**
+ * Withdraw a case again. Used when the x402 filing fee for `POST /cases` does
+ * not settle after the record was written, so an unpaid case never stays open.
+ */
+export function removeCase(caseId: string): void {
+  if (!(caseId in cases)) return;
+  delete cases[caseId];
+  persist();
+}
+
 export interface RequestProblem {
   status: number;
   error: string;
   message: string;
 }
 
-/** The free 400 a paid POST /cases would otherwise earn after settlement, or null if the body is fileable. */
+/** The free 400 for a paid POST /cases whose body cannot be filed, or null if the body is fileable. */
 export function problemWithNewCase(body: unknown): RequestProblem | null {
   try {
     validateCaseInput((body && typeof body === "object" ? body : {}) as Record<string, unknown>);
@@ -285,7 +295,7 @@ export function problemWithNewCase(body: unknown): RequestProblem | null {
   }
 }
 
-/** The free 404 a paid GET /cases/:id for an unknown case would otherwise earn after settlement. */
+/** The free 404 for a paid GET /cases/:id naming an unknown case. */
 export function problemWithSnapshot(id: string): RequestProblem | null {
   return caseExists(id) ? null : { status: 404, error: "CASE_NOT_FOUND", message: `No case ${id}` };
 }

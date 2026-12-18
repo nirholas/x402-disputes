@@ -1,41 +1,37 @@
 {
-  "x402Version": 1,
+  "x402Version": 2,
   "name": "x402-disputes",
   "description": "Arbitration for failed real-world tasks — signed case records with evidence hashes, status snapshots, and signed rulings",
   "homepage": "https://nirholas.github.io/x402-disputes/",
   "skill": "skill.md",
   "networks": [
-    "base-sepolia",
-    "base",
-    "solana-devnet",
-    "solana"
+    "eip155:84532",
+    "eip155:8453",
+    "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp"
   ],
   "payTo": {
     "evm": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
     "solana": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW"
-  },
-  "facilitators": {
-    "evm": "https://x402.org/facilitator",
-    "solana": "https://facilitator.payai.network"
   },
   "resources": [
     {
       "resource": "POST /cases",
       "description": "Open a dispute case against a settled payment. Evidence content is hashed (SHA-256) and never stored. Returns the signed case record with per-item hashes and a combined evidence root.",
       "price": "$0.01",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
           "price": "$0.01"
         },
         {
           "scheme": "exact",
-          "network": "solana-devnet",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
           "price": "$0.01"
@@ -177,19 +173,19 @@
       "resource": "GET /cases/:id",
       "description": "Signed status snapshot for a dispute case: status, response deadline, overdue flag, timeline, evidence root, and the embedded signed ruling once one exists. Pay per poll.",
       "price": "$0.001",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [
         {
           "scheme": "exact",
-          "network": "base-sepolia",
+          "network": "eip155:84532",
           "asset": "USDC",
           "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
           "price": "$0.001"
         },
         {
           "scheme": "exact",
-          "network": "solana-devnet",
+          "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
           "asset": "USDC",
           "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
           "price": "$0.001"
@@ -308,7 +304,7 @@
       "resource": "POST /rule/:id",
       "description": "Rule on a case. Free, but requires the arbiter key in the X-Arbiter-Key header. Returns the signed ruling and its refund instruction.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -404,7 +400,7 @@
       "resource": "POST /evidence/hash",
       "description": "Recompute evidence hashes locally and, with a caseId, compare against the root that was filed. Free — a pure function of its input.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -435,7 +431,7 @@
       "resource": "GET /cases",
       "description": "Case index — ids, status, claim type and merchant only. No statements, no evidence hashes.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -454,7 +450,7 @@
       "resource": "GET /rulings/:caseId",
       "description": "The signed ruling for a case, once one exists.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -465,7 +461,7 @@
       "resource": "POST /verify",
       "description": "Verify the HMAC-SHA256 signature of any case record, status snapshot or ruling.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {
@@ -481,7 +477,7 @@
       "resource": "GET /health",
       "description": "Liveness probe.",
       "price": "$0",
-      "network": "base-sepolia",
+      "network": "eip155:84532",
       "asset": "USDC",
       "accepts": [],
       "outputSchema": {

@@ -2,8 +2,8 @@
 
 Base URL: `http://localhost:4025` in development.
 
-All paid routes speak **x402** and offer **two rails** — USDC on Base (EVM) and
-USDC on Solana. The 402 challenge lists both; your client picks one. The
+All paid routes speak **x402 v2** and offer **two rails** — USDC on Base (EVM) and
+USDC on Solana. The 402 challenge (`PAYMENT-REQUIRED` header and body) lists both; your client picks one. The
 purchased artifact is always in the `200` body.
 
 | Route | Price | Returns |
@@ -52,7 +52,7 @@ Open a dispute against a settled payment. Evidence is hashed on arrival and the 
 curl -s -i -X POST http://localhost:4025/cases -H 'content-type: application/json' \
   -d '{"claimant":"WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
        "respondent":{"merchantId":"osteria-fiorentina.example"},
-       "disputedPayment":{"network":"solana-devnet","transaction":"5Kq7xJ2mNsignature","amount":"$0.75"},
+       "disputedPayment":{"network":"solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1","transaction":"5Kq7xJ2mNsignature","amount":"$0.75"},
        "claimType":"not_delivered"}'
 
 # paid (EVM rail)
@@ -78,7 +78,7 @@ PRIVATE_KEY=0x... npm run client
   },
   "disputedPayment": {
     "rail": "solana",
-    "network": "solana-devnet",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
     "transaction": "5Kq7xJ2mNsignature",
     "amount": "$0.75"
   },
@@ -111,8 +111,8 @@ PRIVATE_KEY=0x... npm run client
   "algorithm": "HMAC-SHA256",
   "settlement": {
     "rail": "solana",
-    "network": "solana-devnet",
-    "transaction": "3Ha…signature…",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    "transaction": null,
     "payer": "ClaimantPubkey…",
     "amount": "10000"
   }
@@ -123,37 +123,32 @@ PRIVATE_KEY=0x... npm run client
 
 ```json
 {
-  "x402Version": 1,
-  "error": "X-PAYMENT header is required",
+  "x402Version": 2,
+  "error": "PAYMENT-SIGNATURE header is required",
+  "resource": {
+    "url": "http://localhost:4025/cases",
+    "description": "Open a dispute against a settled payment. Evidence is hashed on arrival and the content discarded; the signed case record carries every hash plus a combined root.",
+    "mimeType": "application/json",
+    "serviceName": "x402-disputes"
+  },
   "accepts": [
     {
       "scheme": "exact",
-      "network": "base-sepolia",
-      "maxAmountRequired": "10000",
-      "resource": "http://localhost:4025/cases",
-      "description": "Open a dispute against a settled payment. Evidence is hashed on arrival and the content discarded; the signed case record carries every hash plus a combined root.",
-      "mimeType": "application/json",
+      "network": "eip155:84532",
+      "amount": "10000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
       "maxTimeoutSeconds": 120,
-      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "extra": {
-        "name": "USDC",
-        "version": "2"
-      }
+      "extra": { "name": "USDC", "version": "2" }
     },
     {
       "scheme": "exact",
-      "network": "solana-devnet",
-      "maxAmountRequired": "10000",
-      "resource": "http://localhost:4025/cases",
-      "description": "Open a dispute against a settled payment. Evidence is hashed on arrival and the content discarded; the signed case record carries every hash plus a combined root.",
-      "mimeType": "application/json",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "amount": "10000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
       "maxTimeoutSeconds": 120,
-      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
-      "extra": {
-        "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
-      }
+      "extra": { "feePayer": "<the facilitator's fee payer>" }
     }
   ]
 }
@@ -163,7 +158,7 @@ PRIVATE_KEY=0x... npm run client
 
 | Status | Code | Meaning |
 |---|---|---|
-| 400 | `INVALID_WALLET` | claimant is not an EVM address or Solana pubkey. The 400s on `POST /cases` are returned before settlement when the request carries `X-PAYMENT`, so a malformed case is never charged |
+| 400 | `INVALID_WALLET` | claimant is not an EVM address or Solana pubkey. The 400s on `POST /cases` are returned before settlement when the request carries `PAYMENT-SIGNATURE`, so a malformed case is never charged |
 | 400 | `INVALID_MERCHANT_ID` | Malformed respondent.merchantId |
 | 400 | `MISSING_PAYMENT_TX` | disputedPayment.transaction is required |
 
@@ -213,7 +208,7 @@ PRIVATE_KEY=0x... npm run client
   },
   "disputedPayment": {
     "rail": "solana",
-    "network": "solana-devnet",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
     "transaction": "5Kq7xJ2mNsignature",
     "amount": "$0.75"
   },
@@ -254,7 +249,7 @@ PRIVATE_KEY=0x... npm run client
       },
       "amount": "$0.75",
       "asset": "USDC",
-      "network": "solana-devnet",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
       "reference": "refund for case case_8d1f47a2-6b30-4c95-9e21-3f0a5c7b8d12 / payment 5Kq7xJ2mNsignature",
       "status": "instructed"
     },
@@ -268,8 +263,8 @@ PRIVATE_KEY=0x... npm run client
   "algorithm": "HMAC-SHA256",
   "settlement": {
     "rail": "evm",
-    "network": "base-sepolia",
-    "transaction": "0xabc…",
+    "network": "eip155:84532",
+    "transaction": null,
     "payer": "0xPayer…",
     "amount": "1000"
   }
@@ -280,37 +275,32 @@ PRIVATE_KEY=0x... npm run client
 
 ```json
 {
-  "x402Version": 1,
-  "error": "X-PAYMENT header is required",
+  "x402Version": 2,
+  "error": "PAYMENT-SIGNATURE header is required",
+  "resource": {
+    "url": "http://localhost:4025/cases/:id",
+    "description": "Buy a fresh signed status snapshot: current status, response deadline, whether it is overdue, the timeline, and the ruling once one exists.",
+    "mimeType": "application/json",
+    "serviceName": "x402-disputes"
+  },
   "accepts": [
     {
       "scheme": "exact",
-      "network": "base-sepolia",
-      "maxAmountRequired": "1000",
-      "resource": "http://localhost:4025/cases/:id",
-      "description": "Buy a fresh signed status snapshot: current status, response deadline, whether it is overdue, the timeline, and the ruling once one exists.",
-      "mimeType": "application/json",
+      "network": "eip155:84532",
+      "amount": "1000",
+      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
       "payTo": "0x40252CFDF8B20Ed757D61ff157719F33Ec332402",
       "maxTimeoutSeconds": 120,
-      "asset": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
-      "extra": {
-        "name": "USDC",
-        "version": "2"
-      }
+      "extra": { "name": "USDC", "version": "2" }
     },
     {
       "scheme": "exact",
-      "network": "solana-devnet",
-      "maxAmountRequired": "1000",
-      "resource": "http://localhost:4025/cases/:id",
-      "description": "Buy a fresh signed status snapshot: current status, response deadline, whether it is overdue, the timeline, and the ruling once one exists.",
-      "mimeType": "application/json",
+      "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+      "amount": "1000",
+      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       "payTo": "WwwuGbqHrwF5RG89KhUbmRWEvjnRH9k5kVM5p7T3WwW",
       "maxTimeoutSeconds": 120,
-      "asset": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
-      "extra": {
-        "feePayer": "2wKupLR9q6wXYppw8Gr2NvWxKBUqm4PPJKkQfoxHDBg4"
-      }
+      "extra": { "feePayer": "<the facilitator's fee payer>" }
     }
   ]
 }
@@ -320,7 +310,7 @@ PRIVATE_KEY=0x... npm run client
 
 | Status | Code | Meaning |
 |---|---|---|
-| 404 | `CASE_NOT_FOUND` | Unknown caseId. An unpaid request still gets the 402 challenge, so the route is always quotable; a request that already carries `X-PAYMENT` gets this 404 before anything settles, so it is not charged. Take ids from the free `GET /cases` index |
+| 404 | `CASE_NOT_FOUND` | Unknown caseId. An unpaid request still gets the 402 challenge, so the route is always quotable; a request that already carries `PAYMENT-SIGNATURE` gets this 404 before anything settles, so it is not charged. Take ids from the free `GET /cases` index |
 
 ---
 
@@ -374,7 +364,7 @@ curl -s -X POST http://localhost:4025/rule/case_YOUR_ID \
     },
     "amount": "$0.75",
     "asset": "USDC",
-    "network": "solana-devnet",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
     "reference": "refund for case case_8d1f47a2-6b30-4c95-9e21-3f0a5c7b8d12 / payment 5Kq7xJ2mNsignature",
     "status": "instructed"
   },
@@ -496,7 +486,7 @@ curl -s http://localhost:4025/rulings/case_YOUR_ID
     },
     "amount": "$0.75",
     "asset": "USDC",
-    "network": "solana-devnet",
+    "network": "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
     "reference": "refund for case case_8d1f47a2-6b30-4c95-9e21-3f0a5c7b8d12 / payment 5Kq7xJ2mNsignature",
     "status": "instructed"
   },
@@ -567,11 +557,14 @@ curl -s http://localhost:4025/health
 
 | Header | Direction | Meaning |
 |---|---|---|
-| `X-PAYMENT` | request | Base64 x402 payload. EVM: signed EIP-3009 authorization. Solana: signed serialized transaction. |
-| `X-PAYMENT-RESPONSE` | response | Base64 `{ success, rail, network, transaction, payer }` settlement receipt. |
+| `PAYMENT-REQUIRED` | response (402) | Base64 x402 v2 `PaymentRequired`, the same object as the 402 body. |
+| `PAYMENT-SIGNATURE` | request | Base64 x402 v2 `PaymentPayload`. EVM: signed EIP-3009 authorization. Solana: signed serialized transaction. |
+| `PAYMENT-RESPONSE` | response | Base64 x402 v2 `SettleResponse`: `{ success, transaction, network, payer }`. |
 
-Paid responses also echo that receipt in the body under `settlement`, purely for
-convenience. It is attached **after** the artifact is signed and is excluded from
+A v1 `X-PAYMENT` header is answered with a 402 asking for `PAYMENT-SIGNATURE`.
+
+Paid responses also echo the payment in the body under `settlement`
+(`{ rail, network, transaction, payer, amount }`), purely for convenience. Both paid routes settle after the handler answers, so in the body `transaction` is `null`; the hash is in `PAYMENT-RESPONSE`. It is attached **after** the artifact is signed and is excluded from
 signature verification, so you can post a whole paid response body straight to
 `POST /verify` and still get `{ "valid": true }`.
 

@@ -4,7 +4,7 @@ Operating notes for AI coding agents (Claude Code, Codex, Cursor, Copilot and ot
 
 ## What this repository is
 
-An Express service (TypeScript, port 4025) that records payment disputes as signed artifacts. `POST /cases` ($0.01) files a case with hashed evidence, `GET /cases/:id` ($0.001) returns a signed status snapshot, `POST /rule/:id` (needs `X-Arbiter-Key`) issues a signed ruling with a refund instruction. `GET /cases`, `GET /rulings/:caseId`, `POST /evidence/hash`, `POST /verify` and `GET /health` are free. Every 402 offers USDC on Base and on Solana, each through its own facilitator. Artifacts are signed with HMAC-SHA256 (`SIGNING_SECRET`).
+An Express service (TypeScript, port 4025) that records payment disputes as signed artifacts. `POST /cases` ($0.01) files a case with hashed evidence, `GET /cases/:id` ($0.001) returns a signed status snapshot, `POST /rule/:id` (needs `X-Arbiter-Key`) issues a signed ruling with a refund instruction. `GET /cases`, `GET /rulings/:caseId`, `POST /evidence/hash`, `POST /verify` and `GET /health` are free. Every 402 (x402 v2, `PAYMENT-REQUIRED` header) offers USDC on Base and on Solana; one facilitator settles both rails. Artifacts are signed with HMAC-SHA256 (`SIGNING_SECRET`).
 
 - Homepage: https://nirholas.github.io/x402-disputes/
 - Source: https://github.com/nirholas/x402-disputes
@@ -13,8 +13,9 @@ An Express service (TypeScript, port 4025) that records payment disputes as sign
 
 ## Repository layout
 
-- `src/server.ts`: routes, paywall wiring and the pre-settlement prechecks
-- `src/payments.ts`: dual-rail 402 challenge, facilitators, fee payer discovery, verify and settle (a spec's `precheck` runs before settlement when X-PAYMENT is present)
+- `src/server.ts`: routes, paywall wiring and the prechecks that run before a payment is verified
+- `src/payments.ts`: dual-rail x402 v2 paywall: 402 challenge, verify, then settle only if the route answers below 400 (a spec's `precheck` runs before verification when PAYMENT-SIGNATURE is present; `onPaymentNotSettled` undoes stored state if settlement fails)
+- `src/x402.ts`: x402 v2 protocol layer on `@x402/core` (headers, CAIP-2 networks, facilitator, Bazaar extension, live manifest). Shared across the x402 Suite; do not edit it here.
 - `src/service.ts`: case validation, evidence hashing, status snapshots, rulings, refund amount formatting
 - `src/sign.ts`: HMAC signing over canonical JSON, `verify()`
 - `src/wallet.ts`: EVM and Solana wallet parsing
@@ -49,7 +50,7 @@ Run the test command above before you consider a change finished. If a command f
 ## Conventions
 
 - Keep `openapi.json`, `skill.md`, `public/.well-known/x402`, `docs/api.md` and `src/schemas.ts` consistent when a route or field changes.
-- `src/payments.ts` settles payment before the route handler runs. Anything that can be rejected without settling (malformed case, unknown case id) belongs in a route's `precheck`, not only in the handler. See `tests/service.test.ts`.
+- `src/payments.ts` verifies the payment before the route handler runs and settles it only if the handler answers below 400. Anything that can be rejected cheaply (malformed case, unknown case id) still belongs in a route's `precheck`, which answers before the facilitator is even called. A handler that stores state before settlement registers an undo with `onPaymentNotSettled` (see `POST /cases`). See `tests/service.test.ts`.
 - Refund amounts keep up to six decimals (`formatUsd` in `src/service.ts`); never format money with `toFixed(2)`.
 - TypeScript runs in strict mode; do not loosen `tsconfig.json` to make an error go away.
 - `.env` files are gitignored; never commit credentials, and read configuration from environment variables.
